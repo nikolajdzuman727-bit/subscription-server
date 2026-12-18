@@ -1,0 +1,210 @@
+openapi: 3.0.3
+info:
+  title: Учёт посещений по абонементам
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+paths:
+  /health:
+    get:
+      summary: Проверка работоспособности
+      responses:
+        '200': { description: OK }
+  /clients:
+    get:
+      summary: Список клиентов
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Client' } }
+    post:
+      summary: Создать клиента
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName]
+              properties:
+                fullName: { type: string }
+                phone: { type: string }
+      responses:
+        '201':
+          description: Создан
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Client' }
+        '400': { $ref: '#/components/responses/Error' }
+  /clients/{id}/subscriptions:
+    get:
+      summary: Абонементы клиента
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Subscription' } }
+        '404': { $ref: '#/components/responses/Error' }
+  /plans:
+    get:
+      summary: Список типов абонементов
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Plan' } }
+    post:
+      summary: Создать тип абонемента
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, durationDays, price]
+              properties:
+                name: { type: string }
+                visits: { type: integer, nullable: true, minimum: 1, description: "null означает безлимит" }
+                durationDays: { type: integer, minimum: 1 }
+                price: { type: number, minimum: 0 }
+      responses:
+        '201':
+          description: Создан
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plan' }
+        '400': { $ref: '#/components/responses/Error' }
+  /subscriptions:
+    post:
+      summary: Оформить абонемент
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientId, planId]
+              properties:
+                clientId: { type: integer }
+                planId: { type: integer }
+                startDate: { type: string, format: date-time }
+      responses:
+        '201':
+          description: Создан
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /subscriptions/{id}:
+    get:
+      summary: Состояние абонемента
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '404': { $ref: '#/components/responses/Error' }
+  /subscriptions/{id}/freeze:
+    post:
+      summary: Заморозить абонемент
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '404': { $ref: '#/components/responses/Error' }
+  /subscriptions/{id}/unfreeze:
+    post:
+      summary: Разморозить абонемент
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+        '404': { $ref: '#/components/responses/Error' }
+  /subscriptions/{id}/visits:
+    get:
+      summary: История посещений
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Visit' } }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Отметить посещение
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '201':
+          description: Посещение учтено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  visit: { $ref: '#/components/schemas/Visit' }
+                  subscription: { $ref: '#/components/schemas/Subscription' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+  responses:
+    Error:
+      description: Ошибка
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: { type: string }
+  schemas:
+    Client:
+      type: object
+      properties:
+        id: { type: integer }
+        fullName: { type: string }
+        phone: { type: string }
+    Plan:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        visits: { type: integer, nullable: true }
+        durationDays: { type: integer }
+        price: { type: number }
+    Subscription:
+      type: object
+      properties:
+        id: { type: integer }
+        clientId: { type: integer }
+        planId: { type: integer }
+        startDate: { type: string, format: date-time }
+        endDate: { type: string, format: date-time }
+        remaining: { type: integer, nullable: true }
+        frozen: { type: boolean }
+        status: { type: string, enum: [active, expired, exhausted, frozen] }
+    Visit:
+      type: object
+      properties:
+        id: { type: integer }
+        subscriptionId: { type: integer }
+        at: { type: string, format: date-time }
